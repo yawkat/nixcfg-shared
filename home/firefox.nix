@@ -35,10 +35,10 @@ let
 
   ublockOrigin = firefoxAddon {
     pname = "ublock-origin";
-    version = "1.76.4";
+    version = "1.77.0";
     addonId = "uBlock0@raymondhill.net";
-    url = "https://addons.mozilla.org/firefox/downloads/file/5257481/ublock_origin-1.76.4.xpi";
-    hash = "sha256-ZtDj8hzjsysbwKk5m5PLLJqlmO8YgF2SEYx29m4mbB4=";
+    url = "https://addons.mozilla.org/firefox/downloads/file/5290541/ublock_origin-1.77.0.xpi";
+    hash = "sha256-iU6kje3SamN6uYumJ65wt+2UeY6r/UsIn15ec1JKJOs=";
     license = pkgs.lib.licenses.gpl3Only;
   };
 
