@@ -2,9 +2,7 @@
   description = "yawkat's shared Home Manager configuration";
 
   inputs = {
-    # TODO: switch to nixos-26.11 once that channel has its first release;
-    # until then only the -small channel exists.
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11-small";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     # Not used here. Consumers follow it for the odd package they need newer
     # than the stable release, so it goes through the cooldown of this
     # repository's flake update. Unlike the stable nixpkgs, it is not exempt:
@@ -12,8 +10,7 @@
     # security fixes are less urgent.
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     home-manager = {
-      # TODO: switch to release-26.11 once home-manager branches it off.
-      url = "github:nix-community/home-manager/master";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     plasma-manager = {
