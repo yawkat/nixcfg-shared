@@ -100,7 +100,9 @@ user namespaces that don't map root, such as sandboxed tools.
   - `security-audit-diverse` (local): a `deep` security-audit run where every
     hunter assignment runs on two or three different strong models and the
     results are merged. On platforms other than Codex, a Codex model joins as
-    a hunter through `codex exec` when the CLI is installed.
+    a hunter through `codex exec` when the CLI is installed. It also reruns,
+    once, any reconnaissance agent, coverage critic, or verifier that the
+    platform's safety filter stopped.
   - `combined-review` (local): the agent's own code review at its maximum local
     setting and `security-audit-diverse`, plus Codex's built-in review on other
     platforms, run in parallel subagents.
