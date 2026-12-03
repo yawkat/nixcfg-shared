@@ -105,12 +105,12 @@ user namespaces that don't map root, such as sandboxed tools.
     setting and `security-audit-diverse`, plus Codex's built-in review on other
     platforms, run in parallel subagents.
 
-  Both run Codex with `CODEX_HOME` set to `$CODEX_AGENT_HOME` when that is set,
-  so a consuming configuration can point agents at a Codex home other than
-  `~/.codex`.
 - `home/agent-context.md` is the global instructions both agents load
   (Claude's `CLAUDE.md`, Codex's `AGENTS.md`): run Nix commands one at a time,
-  and get missing tools from nixpkgs instead of skipping tests.
+  get missing tools from nixpkgs instead of skipping tests, and how other
+  agents run the Codex CLI. Those use `$CODEX_AGENT_HOME` as `CODEX_HOME` when
+  it is set, so a consuming configuration can point agents at a Codex home
+  other than `~/.codex`.
 
 The shared NixOS modules enable the llm-agents binary cache when any Home
 Manager user enables Claude or Codex. Standalone Home Manager consumers manage

@@ -53,31 +53,24 @@ When `nix` is on `PATH`, agents get missing tools through it, as the global agen
 
 ## Codex hunters on other platforms
 
-On a platform other than Codex, the Codex CLI can run one more hunter model when `codex` is on `PATH`. The platform's delegation tool cannot select it, so the parent starts these hunters itself with `codex exec`, in the background and in parallel with the other hunters of the wave.
+On a platform other than Codex, the Codex CLI can run one more hunter model when `codex` is on `PATH`. The platform's delegation tool cannot select it, so the parent starts these hunters itself with `codex exec`, in the background and in parallel with the other hunters of the wave. Choose the Codex home and model, and handle stdin and refusals, as the global agent instructions describe for running Codex.
 
-- **Codex home**: run every `codex` command with `CODEX_HOME="${CODEX_AGENT_HOME:-$HOME/.codex}"` and `CODEX_SQLITE_HOME` set to the same directory. `CODEX_AGENT_HOME` names the Codex home that agents should use, when it is not the default.
-- **Model**: the largest Codex model that home can use (currently `gpt-6.2-astra`; if it is not available, the newest Sol). Before the first wave, check the model with a one-line prompt (`... codex exec --ephemeral --skip-git-repo-check -s read-only -m <model> "Reply with exactly: ok" </dev/null`). If no strong model answers, leave Codex out and say so in the report.
 - **Naming**: `codex-<model>` in `hunter_models`, and the agent ID suffix `-codex`, for example `h-auth-01-codex`.
-- **Files**: the parent writes the hunter prompt to a parent-owned file outside the hunter's `scratch/` and `artifacts/`, for example `<output-dir>/codex/<agent-id>/prompt.md`, and has Codex write its final message (`-o`) and event log (`--json`) next to it. Always feed the prompt on stdin from that file; with stdin left open, `codex exec` waits for it.
+- **Files**: the parent writes the hunter prompt to a parent-owned file outside the hunter's `scratch/` and `artifacts/`, for example `<output-dir>/codex/<agent-id>/prompt.md`, and has Codex write its final message (`-o`) and event log (`--json`) next to it.
 - **Command**, run from the hunter's `scratch/`:
 
   ```bash
   CODEX_HOME=... CODEX_SQLITE_HOME=... codex exec --ephemeral --skip-git-repo-check \
     -s workspace-write -C <scratch> \
-    -c sandbox_workspace_write.network_access=false \
     -c sandbox_workspace_write.exclude_slash_tmp=true \
     -c sandbox_workspace_write.exclude_tmpdir_env_var=true \
     -m <model> -c model_reasoning_effort=xhigh \
     --json -o <codex-dir>/result.json - < <codex-dir>/prompt.md > <codex-dir>/events.jsonl
   ```
 
-  This confines Codex's own commands to writing `scratch/`, without network. Codex hunters are slow: on a small target, each took 5–15 minutes at `xhigh`.
-- **Prompt**: the same prompt as the other hunters of the assignment, with this paragraph added to its sandboxing instructions, because Codex's sandbox can still read the whole filesystem and cannot reach the nix daemon without network:
-
-  > Your shell already has no network and can write only to your scratch directory, but it can read the host's home directory. Run every target-controlled process inside `bwrap --unshare-user --unshare-pid --unshare-ipc --unshare-uts --die-with-parent --clearenv`, with read-only binds for `/nix/store` and the target, a writable bind for your scratch directory only, `--dev /dev --proc /proc`, and `prlimit` for resource limits. Do not add `--unshare-net` or `--unshare-all`: bwrap cannot create a network namespace inside this sandbox, and the network is already blocked. `nix` is not available to you; use only the tool store paths given in this prompt.
-
-  The parent fetches the tools the assignment needs before launching and passes their store paths, plus the store path of `bubblewrap`.
-- **Result**: the final message in `result.json` is the hunter's structured result. Treat a nonzero exit, a missing or malformed result, or a refusal in the event log (an `error` or `turn.failed` event) as a failed hunter under the failure rule below. Do not rephrase a refused prompt to get past a content filter. Promote artifacts from `scratch/` with the usual parent-side procedure.
+  Codex's sandbox then lets the hunter write only to `scratch/` (and its own Nix cache, where the host configures one). It can still read the rest of the filesystem and, where the host enables it, use the network, so the hunter runs target code under `bwrap --unshare-all` like every other hunter.
+- **Prompt**: the same prompt as the other hunters of the assignment, including the Nix section above. Nix works inside Codex's sandbox when the host allows the sandbox network access (needed for the nix daemon socket). If a quick `flock <lock> nix store info` inside `codex exec` fails, fetch the tools in the parent instead and pass their store paths.
+- **Result**: the final message in `result.json` is the hunter's structured result. Treat a nonzero exit, a missing or malformed result, or a refusal as a failed hunter under the failure rule below. Promote artifacts from `scratch/` with the usual parent-side procedure.
 
 ## Merging hunter results
 

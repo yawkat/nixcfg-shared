@@ -1,6 +1,6 @@
 ---
 name: combined-review
-description: Runs independent reviews of the same code in parallel subagents, the platform's own code review at its most thorough local setting, the security-audit-diverse audit, and on platforms other than Codex also Codex's built-in review when the Codex CLI is installed, then hands back one combined summary. Use when the user asks for a combined, full, or complete review, or invokes this skill by name.
+description: Runs independent code and security reviews of the same code in parallel subagents, then hands back one combined, classified summary. Use when the user asks for a combined, full, or complete review, or invokes this skill by name.
 ---
 
 # Combined review
@@ -42,15 +42,14 @@ Use the platform's own review at its maximum local effort, not a cloud or remote
 
 ### Codex review subagent
 
-Only on platforms other than Codex, and only when `codex` is on `PATH`. The subagent runs Codex's built-in review once, with the Codex home and model chosen as `security-audit-diverse` describes under *Codex hunters on other platforms*:
+Only on platforms other than Codex, and only when `codex` is on `PATH`. The subagent runs Codex's built-in review once, following the global agent instructions for running Codex (home, model, stdin):
 
 ```bash
-CODEX_HOME="${CODEX_AGENT_HOME:-$HOME/.codex}" CODEX_SQLITE_HOME="${CODEX_AGENT_HOME:-$HOME/.codex}" \
-  codex exec review --base <base> -m <model> -c model_reasoning_effort=xhigh \
-  --ephemeral -o <scratch dir>/codex-review.md </dev/null
+CODEX_HOME=... CODEX_SQLITE_HOME=... codex exec review --base <base> -m <model> \
+  -c model_reasoning_effort=xhigh --ephemeral -o <scratch dir>/codex-review.md </dev/null
 ```
 
-Use `--uncommitted` or `--commit <sha>` instead of `--base` to match the target, and run it from the target's repository. Keep stdin closed (`</dev/null`); with it open, `codex exec` waits for input. The subagent returns the review text in full. If the command fails, it reports the error and does not review the code itself: the platform's own code review already covers that.
+Use `--uncommitted` or `--commit <sha>` instead of `--base` to match the target, and run it from the target's repository. The subagent returns the review text in full. If the command fails, it reports the error and does not review the code itself: the platform's own code review already covers that.
 
 ### Security audit subagent
 
@@ -67,6 +66,12 @@ When all are done, report to the user:
 3. **Code review findings**: in the order the review ranked them.
 4. **Codex review findings**, if it ran: in the order Codex ranked them.
 5. **Overlap**: point out where several reviews flagged the same code or root cause, and merge those entries rather than listing them twice, noting which reviews found each.
-6. **Gaps**: anything a review could not do (a missing model, an unavailable built-in review, an incomplete audit run, a Codex review that failed).
+6. **Classification**: a table of every deduplicated finding, classified on two axes:
+   - **Security**: whether it is a security issue or not (correctness, reliability, maintainability, and so on).
+   - **Fix strategy**, one of:
+     - **New, worth fixing**: introduced or exposed by the reviewed change, and worth fixing in it.
+     - **Pre-existing**: when the target is a specific change (a PR, branch, commit range, or patch), the issue is also present in the code before the change. Check the base ref to decide. It may be better fixed separately, outside this change.
+     - **Not worth fixing**: for example, the fix would add complexity out of proportion to the risk, or the finding disagrees with a deliberate design decision rather than pointing out a defect. Give the reason in one line.
+7. **Gaps**: anything a review could not do (a missing model, an unavailable built-in review, an incomplete audit run, a Codex review that failed).
 
-Keep the findings as each review reported them. Do not drop, re-rank, or re-verify them yourself. Do not apply fixes unless the user asks.
+Keep the findings as each review reported them. Do not drop, re-rank, or re-verify them yourself; the classification sits next to them and does not remove any. Do not apply fixes unless the user asks.
