@@ -74,13 +74,11 @@ On a platform other than Codex, the Codex CLI can run one more hunter model when
 
 ## Agents stopped by a safety filter
 
-On a platform other than Codex, any agent of the run (reconnaissance, hunter, coverage critic, verifier) may be stopped by the platform's safety filter: it ends with a refusal or a usage-policy error instead of a result. Defensive analysis of the user's own code trips these filters now and then. When `codex` is on `PATH`, rerun that one agent's assignment once with Codex:
+On a platform other than Codex, an agent of the run may be stopped by the platform's safety filter: it ends with a refusal or a usage-policy error instead of a result. Defensive analysis of the user's own code trips these filters now and then. When `codex` is on `PATH` and the stopped agent is a reconnaissance agent, coverage critic, or verifier, rerun that one agent's assignment once with Codex. Hunters are excluded: Codex already hunts every assignment, so a stopped hunter is an ordinary failure under the failure rule below.
 
-- **Only after a stop by the filter.** Not for timeouts, crashes, malformed results, or an agent that finished but found nothing, and never in advance. Codex runs cost the user more than platform agents.
+- **Only after a stop by the filter.** Not for timeouts, crashes, malformed results, or an agent that finished but found nothing, and never in advance: Codex is the fallback here, not the habit.
 - **Same assignment, same prompt, verbatim.** Do not reword, trim, or reframe it, and do not add anything about the earlier stop. Only the execution details change: run it exactly like a Codex hunter (command, files, sandbox, result handling, see above), under a fresh agent ID with the suffix `-codex`, for example `v-007-codex`, with fresh `scratch/` and `artifacts/` roots. Do not reuse anything the stopped agent wrote.
-- **Once.** If Codex refuses too, or is not available, handle it as that agent's ordinary failure (`missing_models` for a hunter, an unverified candidate for a verifier) and do not try again with any model.
-- **Hunters**: if Codex is already one of this run's hunter models, it already covers the assignment; record the stopped model in `missing_models` instead of starting a second Codex hunter. Otherwise the Codex result stands in for the stopped model's hunter, recorded in `found_by` and `run-metadata.json` under the Codex model.
-- **Limit**: after five fallbacks in one run, ask the user before starting more.
+- **Once.** If Codex refuses too, or is not available, handle it as that agent's ordinary failure (for a verifier, an unverified candidate) and do not try again with any model.
 
 Record every fallback in `run-metadata.json` as `filter_fallbacks` (stopped agent ID, its model, the Codex agent ID, and the outcome), and list them in `REPORT.md` with the gaps.
 
