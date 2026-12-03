@@ -82,6 +82,13 @@ user namespaces that don't map root, such as sandboxed tools.
   Enable it in the consuming Home Manager configuration with
   `host.codex.enable = true;`, including on work machines. Update nixpkgs for
   the CLI and `llm-agents` for the desktop app.
+  It also lets `nix` run inside Codex's `workspace-write` sandbox: activation
+  merges `sandbox_workspace_write.network_access = true` (needed for the nix
+  daemon socket, and so it opens the network to sandboxed commands in
+  general) and a writable `~/.cache/codex-nix` used as `NIX_CACHE_HOME` into
+  `~/.codex/config.toml` (and the `config.toml` of each directory in
+  `host.codex.extraHomes`, for launchers with their own `CODEX_HOME`), and it
+  pins the user's `nixpkgs` flake registry entry to this flake's nixpkgs.
 - `host.agentSkills` is the skill list shared by the coding agents (`name` →
   directory with a `SKILL.md`). Enabled Claude and Codex setups receive it
   automatically through their Home Manager `skills` options. Entries defined

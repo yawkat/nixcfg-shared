@@ -105,7 +105,7 @@
           })
           (import ./home/agent-skills.nix { inherit security-audit-skill; })
           (import ./home/claude.nix { inherit llm-agents; })
-          (import ./home/codex.nix { inherit llm-agents; })
+          (import ./home/codex.nix { inherit llm-agents nixpkgs; })
         ];
       };
 
