@@ -27,7 +27,7 @@ Different models miss different things. The goal is two (at most three) models t
    - the newest strong model that is not the same model (often a newer, mid-size release that is close to the largest one).
    Skip small or efficiency-tier models.
 3. Current defaults, which may be out of date. When a newer generation exists, apply the rule above rather than these names:
-   - **Claude Code**: `opus` and `fable`. Opus releases tend to be newer; Fable is the larger model.
+   - **Claude Code**: `opus` and `fable`. Opus releases tend to be newer; Fable is the larger model. When the Codex CLI is available, add a Codex model as the third (see [Codex hunters on other platforms](#codex-hunters-on-other-platforms)): a different training lineage is the strongest kind of diversity.
    - **Codex / ChatGPT**: GPT-6 Astra (largest) and the newest Sol (for example GPT-6.1 Sol, which is newer and close to Astra). Do not use Luna for hunting.
    - **Other platforms**: the two strongest distinct models offered.
 4. If the delegation tool cannot choose a model per agent, or only one suitable model is available, stop before any agent launches. Tell the user, and run a single-model `deep` audit only if they agree. Never report a single-model run as diverse.
@@ -50,6 +50,27 @@ When `nix` is on `PATH`, agents get missing tools through it, as the global agen
 - **Sandboxing**: the controls `security-audit` requires are available the same way: `nixpkgs#bubblewrap` (`bwrap --unshare-all` for no network, read-only binds for target and toolchain, a writable bind for `scratch/` only, `--clearenv`), plus `prlimit` or `systemd-run --user --scope -p MemoryMax=... -p CPUQuota=... -p TasksMax=...` for resource limits. Bind the needed `/nix/store` paths read-only into the sandbox.
 - **One Nix command at a time across all agents**: the parent creates an empty lock file at `<output-dir>/nix.lock` before launching agents (or uses the one it was given, for example by `combined-review`), and every agent wraps every `nix` command in `flock <output-dir>/nix.lock nix ...`. Agents only open this file to lock it; it is not a shared run file. Prefer fetching the tools a wave obviously needs in the parent before launching it, and pass the store paths in the prompts.
 - If a tool really cannot be obtained, record the exact blocker on the check, as `security-audit` requires.
+
+## Codex hunters on other platforms
+
+On a platform other than Codex, the Codex CLI can run one more hunter model when `codex` is on `PATH`. The platform's delegation tool cannot select it, so the parent starts these hunters itself with `codex exec`, in the background and in parallel with the other hunters of the wave. Choose the Codex home and model, and handle stdin and refusals, as the global agent instructions describe for running Codex.
+
+- **Naming**: `codex-<model>` in `hunter_models`, and the agent ID suffix `-codex`, for example `h-auth-01-codex`.
+- **Files**: the parent writes the hunter prompt to a parent-owned file outside the hunter's `scratch/` and `artifacts/`, for example `<output-dir>/codex/<agent-id>/prompt.md`, and has Codex write its final message (`-o`) and event log (`--json`) next to it.
+- **Command**, run from the hunter's `scratch/`:
+
+  ```bash
+  CODEX_HOME=... CODEX_SQLITE_HOME=... codex exec --ephemeral --skip-git-repo-check \
+    -s workspace-write -C <scratch> \
+    -c sandbox_workspace_write.exclude_slash_tmp=true \
+    -c sandbox_workspace_write.exclude_tmpdir_env_var=true \
+    -m <model> -c model_reasoning_effort=xhigh \
+    --json -o <codex-dir>/result.json - < <codex-dir>/prompt.md > <codex-dir>/events.jsonl
+  ```
+
+  Codex's sandbox then lets the hunter write only to `scratch/` (and its own Nix cache, where the host configures one). It can still read the rest of the filesystem and, where the host enables it, use the network, so the hunter runs target code under `bwrap --unshare-all` like every other hunter.
+- **Prompt**: the same prompt as the other hunters of the assignment, including the Nix section above. Nix works inside Codex's sandbox when the host allows the sandbox network access (needed for the nix daemon socket). If a quick `flock <lock> nix store info` inside `codex exec` fails, fetch the tools in the parent instead and pass their store paths.
+- **Result**: the final message in `result.json` is the hunter's structured result. Treat a nonzero exit, a missing or malformed result, or a refusal as a failed hunter under the failure rule below. Promote artifacts from `scratch/` with the usual parent-side procedure.
 
 ## Merging hunter results
 
