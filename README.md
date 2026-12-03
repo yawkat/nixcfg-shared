@@ -98,10 +98,16 @@ user namespaces that don't map root, such as sandboxed tools.
   - `security-audit`, from
     [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill).
   - `security-audit-diverse` (local): a `deep` security-audit run where every
-    hunter assignment runs on two different strong models and the results are
-    merged.
+    hunter assignment runs on two or three different strong models and the
+    results are merged. On platforms other than Codex, a Codex model joins as
+    a hunter through `codex exec` when the CLI is installed.
   - `combined-review` (local): the agent's own code review at its maximum local
-    setting and `security-audit-diverse`, run in parallel subagents.
+    setting and `security-audit-diverse`, plus Codex's built-in review on other
+    platforms, run in parallel subagents.
+
+  Both run Codex with `CODEX_HOME` set to `$CODEX_AGENT_HOME` when that is set,
+  so a consuming configuration can point agents at a Codex home other than
+  `~/.codex`.
 - `home/agent-context.md` is the global instructions both agents load
   (Claude's `CLAUDE.md`, Codex's `AGENTS.md`): run Nix commands one at a time,
   and get missing tools from nixpkgs instead of skipping tests.

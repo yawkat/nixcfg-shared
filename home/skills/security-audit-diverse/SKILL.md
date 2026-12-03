@@ -27,7 +27,7 @@ Different models miss different things. The goal is two (at most three) models t
    - the newest strong model that is not the same model (often a newer, mid-size release that is close to the largest one).
    Skip small or efficiency-tier models.
 3. Current defaults, which may be out of date. When a newer generation exists, apply the rule above rather than these names:
-   - **Claude Code**: `opus` and `fable`. Opus releases tend to be newer; Fable is the larger model.
+   - **Claude Code**: `opus` and `fable`. Opus releases tend to be newer; Fable is the larger model. When the Codex CLI is available, add a Codex model as the third (see [Codex hunters on other platforms](#codex-hunters-on-other-platforms)): a different training lineage is the strongest kind of diversity.
    - **Codex / ChatGPT**: GPT-6 Astra (largest) and the newest Sol (for example GPT-6.1 Sol, which is newer and close to Astra). Do not use Luna for hunting.
    - **Other platforms**: the two strongest distinct models offered.
 4. If the delegation tool cannot choose a model per agent, or only one suitable model is available, stop before any agent launches. Tell the user, and run a single-model `deep` audit only if they agree. Never report a single-model run as diverse.
@@ -50,6 +50,34 @@ When `nix` is on `PATH`, agents get missing tools through it, as the global agen
 - **Sandboxing**: the controls `security-audit` requires are available the same way: `nixpkgs#bubblewrap` (`bwrap --unshare-all` for no network, read-only binds for target and toolchain, a writable bind for `scratch/` only, `--clearenv`), plus `prlimit` or `systemd-run --user --scope -p MemoryMax=... -p CPUQuota=... -p TasksMax=...` for resource limits. Bind the needed `/nix/store` paths read-only into the sandbox.
 - **One Nix command at a time across all agents**: the parent creates an empty lock file at `<output-dir>/nix.lock` before launching agents (or uses the one it was given, for example by `combined-review`), and every agent wraps every `nix` command in `flock <output-dir>/nix.lock nix ...`. Agents only open this file to lock it; it is not a shared run file. Prefer fetching the tools a wave obviously needs in the parent before launching it, and pass the store paths in the prompts.
 - If a tool really cannot be obtained, record the exact blocker on the check, as `security-audit` requires.
+
+## Codex hunters on other platforms
+
+On a platform other than Codex, the Codex CLI can run one more hunter model when `codex` is on `PATH`. The platform's delegation tool cannot select it, so the parent starts these hunters itself with `codex exec`, in the background and in parallel with the other hunters of the wave.
+
+- **Codex home**: run every `codex` command with `CODEX_HOME="${CODEX_AGENT_HOME:-$HOME/.codex}"` and `CODEX_SQLITE_HOME` set to the same directory. `CODEX_AGENT_HOME` names the Codex home that agents should use, when it is not the default.
+- **Model**: the largest Codex model that home can use (currently `gpt-6.2-astra`; if it is not available, the newest Sol). Before the first wave, check the model with a one-line prompt (`... codex exec --ephemeral --skip-git-repo-check -s read-only -m <model> "Reply with exactly: ok" </dev/null`). If no strong model answers, leave Codex out and say so in the report.
+- **Naming**: `codex-<model>` in `hunter_models`, and the agent ID suffix `-codex`, for example `h-auth-01-codex`.
+- **Files**: the parent writes the hunter prompt to a parent-owned file outside the hunter's `scratch/` and `artifacts/`, for example `<output-dir>/codex/<agent-id>/prompt.md`, and has Codex write its final message (`-o`) and event log (`--json`) next to it. Always feed the prompt on stdin from that file; with stdin left open, `codex exec` waits for it.
+- **Command**, run from the hunter's `scratch/`:
+
+  ```bash
+  CODEX_HOME=... CODEX_SQLITE_HOME=... codex exec --ephemeral --skip-git-repo-check \
+    -s workspace-write -C <scratch> \
+    -c sandbox_workspace_write.network_access=false \
+    -c sandbox_workspace_write.exclude_slash_tmp=true \
+    -c sandbox_workspace_write.exclude_tmpdir_env_var=true \
+    -m <model> -c model_reasoning_effort=xhigh \
+    --json -o <codex-dir>/result.json - < <codex-dir>/prompt.md > <codex-dir>/events.jsonl
+  ```
+
+  This confines Codex's own commands to writing `scratch/`, without network. Codex hunters are slow: on a small target, each took 5–15 minutes at `xhigh`.
+- **Prompt**: the same prompt as the other hunters of the assignment, with this paragraph added to its sandboxing instructions, because Codex's sandbox can still read the whole filesystem and cannot reach the nix daemon without network:
+
+  > Your shell already has no network and can write only to your scratch directory, but it can read the host's home directory. Run every target-controlled process inside `bwrap --unshare-user --unshare-pid --unshare-ipc --unshare-uts --die-with-parent --clearenv`, with read-only binds for `/nix/store` and the target, a writable bind for your scratch directory only, `--dev /dev --proc /proc`, and `prlimit` for resource limits. Do not add `--unshare-net` or `--unshare-all`: bwrap cannot create a network namespace inside this sandbox, and the network is already blocked. `nix` is not available to you; use only the tool store paths given in this prompt.
+
+  The parent fetches the tools the assignment needs before launching and passes their store paths, plus the store path of `bubblewrap`.
+- **Result**: the final message in `result.json` is the hunter's structured result. Treat a nonzero exit, a missing or malformed result, or a refusal in the event log (an `error` or `turn.failed` event) as a failed hunter under the failure rule below. Do not rephrase a refused prompt to get past a content filter. Promote artifacts from `scratch/` with the usual parent-side procedure.
 
 ## Merging hunter results
 
