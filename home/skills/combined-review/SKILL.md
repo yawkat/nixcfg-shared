@@ -26,7 +26,7 @@ Note the exact refs (base, head, and whether the worktree is dirty) so all revie
 
 Start all subagents at once and let them run in parallel. The code review and the security audit each need to delegate further. If the platform does not let a subagent start agents, run those two in this agent instead, one after the other. Never downgrade either one to a single-agent pass.
 
-Tell each subagent that it is one of several parallel reviews, that it must not edit target source, commit, push, or post comments, and that it should return its findings in full rather than a summary.
+Tell each subagent that it is one of several parallel reviews, that it must not edit target source, commit, push, or post comments, and that it should return its findings in full rather than a summary, saying for each finding which model found it.
 
 ### Hosts with Nix
 
@@ -66,12 +66,15 @@ When all are done, report to the user:
 3. **Code review findings**: in the order the review ranked them.
 4. **Codex review findings**, if it ran: in the order Codex ranked them.
 5. **Overlap**: point out where several reviews flagged the same code or root cause, and merge those entries rather than listing them twice, noting which reviews found each.
-6. **Classification**: a table of every deduplicated finding, classified on two axes:
+6. **Classification**: a table of every deduplicated finding, with who found it and its classification on three independent axes:
+   - **Found by**: every review that reported the finding, each with the model or models that found it, for example `code review (opus)`, `security audit (opus, codex-gpt-5.5)`, `Codex review (gpt-5.5)`. For the security audit, take the models from the audit's per-finding attribution (`found_by` in its report). For the code review, use the model its subagent reports it ran on; for the Codex review, the model passed to `codex exec`. If a review does not say which model found something, write the review name with `model unknown` rather than guessing.
    - **Security**: whether it is a security issue or not (correctness, reliability, maintainability, and so on).
-   - **Fix strategy**, one of:
-     - **New, worth fixing**: introduced or exposed by the reviewed change, and worth fixing in it.
-     - **Pre-existing**: when the target is a specific change (a PR, branch, commit range, or patch), the issue is also present in the code before the change. Check the base ref to decide. It may be better fixed separately, outside this change.
-     - **Not worth fixing**: for example, the fix would add complexity out of proportion to the risk, or the finding disagrees with a deliberate design decision rather than pointing out a defect. Give the reason in one line.
+   - **Origin**, when the target is a specific change (a PR, branch, commit range, or patch); otherwise leave the column out. One of:
+     - **New**: introduced or exposed by the reviewed change.
+     - **Pre-existing**: also present in the code before the change. Check the base ref to decide. It may be better fixed separately, outside this change.
+   - **Worth fixing**, one of:
+     - **Yes**: the fix is worth making.
+     - **No**: for example, the fix would add complexity out of proportion to the risk, or the finding disagrees with a deliberate design decision rather than pointing out a defect. Give the reason in one line.
 7. **Gaps**: anything a review could not do (a missing model, an unavailable built-in review, an incomplete audit run, a Codex review that failed).
 
 Keep the findings as each review reported them. Do not drop, re-rank, or re-verify them yourself; the classification sits next to them and does not remove any. Do not apply fixes unless the user asks.
