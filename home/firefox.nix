@@ -35,10 +35,10 @@ let
 
   ublockOrigin = firefoxAddon {
     pname = "ublock-origin";
-    version = "1.77.0";
+    version = "1.77.4";
     addonId = "uBlock0@raymondhill.net";
-    url = "https://addons.mozilla.org/firefox/downloads/file/5290541/ublock_origin-1.77.0.xpi";
-    hash = "sha256-iU6kje3SamN6uYumJ65wt+2UeY6r/UsIn15ec1JKJOs=";
+    url = "https://addons.mozilla.org/firefox/downloads/file/5316374/ublock_origin-1.77.4.xpi";
+    hash = "sha256-X/1SuGPVoCpjlCPpAlL3p/iGbFWZ42CXD00fad/Et0o=";
     license = pkgs.lib.licenses.gpl3Only;
   };
 
@@ -62,10 +62,10 @@ let
 
   redditEnhancer = firefoxAddon {
     pname = "reddit-enhancer";
-    version = "3.5.1";
+    version = "3.7.0";
     addonId = "{46abbc04-ce38-475f-9ef8-e0a4a59d0c9f}";
-    url = "https://addons.mozilla.org/firefox/downloads/file/4957758/reddit_enhancer-3.5.1.xpi";
-    hash = "sha256-YcmSYqBSwoDG6I82B+4x8mlqrPXDgZzfT9ipJNVP2EE=";
+    url = "https://addons.mozilla.org/firefox/downloads/file/5321968/reddit_enhancer-3.7.0.xpi";
+    hash = "sha256-/xItZEWo+X8DqWqVHszYTi/wE6kLS0XAv/FupMuiFpA=";
     # AMO lists a custom license with no text, and the upstream repository
     # ships none, so no rights are granted. Treat it as unfree.
     license = {
