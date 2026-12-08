@@ -4,7 +4,8 @@
   // Same cooldown as the flake update.
   minimumReleaseAge: '5 days',
   // flake.lock is updated by update-flake.yml. Besides the workflows, Renovate
-  // bumps the `version` of the Nix pins marked with a `# renovate:` comment.
+  // bumps the `version` of the Nix pins marked with a `# renovate:` comment
+  // and the Firefox add-ons in home/firefox.nix.
   enabledManagers: ['github-actions', 'custom.regex'],
   customManagers: [
     {
@@ -20,8 +21,30 @@
       // Python and VS Code versions with three or four numeric parts.
       versioningTemplate: 'loose',
     },
+    {
+      // The firefoxAddon blocks in home/firefox.nix. The download URL holds
+      // AMO's file id, so it is carried as the "digest" and changes together
+      // with the version; renovate-nix.yml fills in the hash.
+      customType: 'regex',
+      managerFilePatterns: ['/(^|/)home/firefox\\.nix$/'],
+      matchStrings: [
+        'version = "(?<currentValue>[^"]+)";\\n\\s*addonId = "(?<depName>[^"]+)";\\n\\s*url = "(?<currentDigest>[^"]+)";',
+      ],
+      datasourceTemplate: 'custom.amo',
+      versioningTemplate: 'loose',
+    },
   ],
   customDatasources: {
+    // addons.mozilla.org, newest 50 versions. Only public files Firefox will
+    // run: it ignores a WebExtension's max version unless strict
+    // compatibility is on, and then only an open-ended max is safe.
+    amo: {
+      defaultRegistryUrlTemplate: 'https://addons.mozilla.org/api/v5/addons/addon/{{encodeURIComponent packageName}}/versions/?page_size=50',
+      format: 'json',
+      transformTemplates: [
+        '{"releases": results[file.status = "public" and $exists(compatibility.firefox) and (is_strict_compatibility_enabled = false or compatibility.firefox.max = "*")].{"version": version, "releaseTimestamp": file.created, "digest": file.url}}',
+      ],
+    },
     // VS Code extensions. Renovate has no Marketplace datasource and the
     // Marketplace API needs a POST, so this asks Open VSX, which mirrors most
     // extensions with their release dates. The Nix pin still fetches from the
@@ -37,6 +60,16 @@
       ],
     },
   },
+  packageRules: [
+    {
+      // One PR a week for all add-ons, like the script this replaced. Check
+      // each add-on's license against `license` in home/firefox.nix and that
+      // no new permissions are surprising.
+      matchDatasources: ['custom.amo'],
+      groupName: 'Firefox add-ons',
+      schedule: ['before 9am on monday'],
+    },
+  ],
   // Renovate's commits change the versions, renovate-nix.yml then commits the
   // hashes on top. Without this, Renovate would consider the branch edited
   // and stop rebasing it.
