@@ -1,0 +1,99 @@
+name: Renovate Nix hashes
+
+# Renovate bumps the versions marked with `# renovate:` in the .nix files, but
+# can't compute the fetcher hashes next to them, so the Nix build of its
+# branches fails. This adds a commit with the hashes (and the browser-harness
+# pins that follow its version). That push is made with GITHUB_TOKEN, which
+# doesn't trigger workflows, so the check is then started explicitly for the
+# new commit.
+on:
+  push:
+    branches: [ 'renovate/**' ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: renovate-nix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hashes:
+    # Only Renovate's pushes, not the commit added below or manual pushes to its branches
+    if: github.actor == 'renovate[bot]'
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        # tee mustn't hide the scripts' exit status.
+        shell: bash -eo pipefail {0}
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # fix-nix-hashes.py diffs against the default branch
+          fetch-depth: 0
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32
+        with:
+          extra_nix_config: |
+            extra-substituters = https://cache.numtide.com
+            extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
+
+      # Only when Renovate bumped browser-harness, so its pins change together
+      # with the version and nowhere else.
+      - name: Sync the browser-harness pins
+        run: |
+          if ! git diff --quiet "origin/$BASE_BRANCH...HEAD" -- pkgs/browser-harness.nix; then
+            python3 .github/scripts/sync-browser-harness-pins.py 2>&1 | tee -a "$RUNNER_TEMP/log"
+          fi
+        env:
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+
+      - name: Recompute hashes
+        run: |
+          python3 .github/scripts/fix-nix-hashes.py --base "origin/$BASE_BRANCH" 2>&1 \
+            | tee -a "$RUNNER_TEMP/log"
+        env:
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+
+      - name: Commit
+        id: commit
+        run: |
+          if git diff --quiet; then
+            echo "Hashes are up to date"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am 'Update Nix hashes'
+          git push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      # The checks of the dispatched run are reported on the new commit, so they show up on the PR.
+      - name: Check the new commit
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run check.yml --ref "$GITHUB_REF_NAME"
+
+      # Without this the PR would only show the failing build of Renovate's
+      # commit, with the reason hidden in this push run's log.
+      - name: Report the failure on the PR
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr=$(gh pr list --head "$GITHUB_REF_NAME" --json number --jq '.[0].number')
+          {
+            echo "renovate-nix.yml couldn't update the Nix hashes or pins of this branch ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)); they need a fix by hand."
+            echo
+            echo '```'
+            tail -c 60000 "$RUNNER_TEMP/log" 2>/dev/null || echo "(no output; see the run)"
+            echo '```'
+          } > "$RUNNER_TEMP/comment.md"
+          cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$pr" ]; then
+            gh pr comment "$pr" --body-file "$RUNNER_TEMP/comment.md"
+          fi
