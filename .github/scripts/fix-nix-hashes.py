@@ -1,32 +1,40 @@
 #!/usr/bin/env python3
 """Recompute the fetcher hashes in the .nix files a branch changed.
 
-Renovate bumps a pinned `version` but can't compute the `hash` next to it. This
-script replaces every `hash = "sha256-..."` in the .nix files changed since
---base with a unique fake hash, finds the fixed-output derivations that use
-those fakes in the closure of the flake's packages and checks, builds just
-those, and writes the hashes Nix reports back into the files.
+Renovate bumps a pinned `version` but can't compute the hash next to it. This
+script replaces every hash in the .nix files changed since --base (commits
+and working tree) with a unique fake hash, finds the fixed-output derivations
+that use those fakes in the closure of the flake's packages and checks, builds
+just those, and writes the hashes Nix reports back into the files. A hash
+whose source didn't change is put back exactly as it was written.
+
+It covers `hash`, `sha256`, `outputHash` and any `<name>Hash` attribute
+(`vendorHash`, `cargoHash`, `npmDepsHash`, ...) set to a literal SRI, base32
+or hex hash.
 
 Fake hashes matter: an unchanged old hash would let Nix reuse the old store
 path for fetchers whose store name doesn't contain the version (all of
 fetchFromGitHub's are named `source`), silently keeping the old source.
 
-Hashes the flake's outputs don't use are put back as they were. Exits 1 if a
-fetcher failed for another reason than a hash mismatch; its old hash is put
-back then.
+Exits 1, with every hash put back as it was, if a fetcher failed for another
+reason than a hash mismatch, or if a hash in a changed file is used by none of
+the evaluated outputs (it can't be checked, and may belong to a bumped pin).
 """
 
 import argparse
 import base64
 import json
-import os
 import re
 import secrets
 import subprocess
 import sys
 
-HASH = re.compile(r'(\bhash = ")(sha256-[A-Za-z0-9+/]{43}=)(";)')
-MISMATCH = re.compile(r"specified:\s+(sha256-\S+)\s+got:\s+(sha256-\S+)")
+HASH = re.compile(
+    r'(\b(?:hash|sha256|outputHash|[a-z][A-Za-z0-9]*Hash) = ")'
+    r"((?:sha256|sha512)-[A-Za-z0-9+/]+=*|[0-9a-df-np-sv-z]{52}|[0-9a-f]{64})"
+    r'(";)'
+)
+MISMATCH = re.compile(r"specified:\s+(sha\d+-\S+)\s+got:\s+(sha\d+-\S+)")
 
 
 def run(*cmd, **kw):
@@ -43,6 +51,13 @@ def flake_targets(system):
     return targets
 
 
+def changed_files(base):
+    """.nix files changed since the branch left `base`, committed or not."""
+    fork = run("git", "merge-base", base, "HEAD").strip()
+    out = run("git", "diff", "--name-only", "--diff-filter=AMR", fork, "--", "*.nix")
+    return out.split()
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--base", required=True, help="git ref the branch started from")
@@ -50,14 +65,9 @@ def main():
     p.add_argument("targets", nargs="*", help="flake attributes (default: all packages and checks)")
     args = p.parse_args()
 
-    files = [
-        f
-        for f in run("git", "diff", "--name-only", f"{args.base}...HEAD", "--", "*.nix").split()
-        if os.path.exists(f)
-    ]
-    # fake SRI hash -> (file, original SRI hash)
+    # fake SRI hash -> (file, hash as originally written)
     fakes = {}
-    for path in files:
+    for path in changed_files(args.base):
         with open(path) as f:
             text = f.read()
 
@@ -78,10 +88,14 @@ def main():
         path, _ = fakes[sri]
         with open(path) as f:
             text = f.read()
-        with open(path, "w") as f:
-            f.write(text.replace(sri, value, 1))
+        if sri in text:
+            with open(path, "w") as f:
+                f.write(text.replace(sri, value, 1))
 
-    failed = False
+    def restore_all():
+        for sri, (_, old) in fakes.items():
+            put(sri, old)
+
     try:
         targets = args.targets or flake_targets(args.system)
         drvs = run("nix", "path-info", "--derivation", *targets).split()
@@ -96,38 +110,61 @@ def main():
             for hexdigest, sri in by_hex.items():
                 if hexdigest in text:
                     fods[drv] = sri
-        if fods:
-            build = subprocess.run(
-                ["nix", "build", "--keep-going", "--no-link", *(f"{d}^out" for d in fods)],
-                capture_output=True,
-                text=True,
-            )
-            got = dict(MISMATCH.findall(build.stderr))
-            for drv, sri in fods.items():
+
+        unused = [sri for sri in fakes if sri not in fods.values()]
+        if unused:
+            restore_all()
+            for sri in unused:
                 path, old = fakes[sri]
-                if sri in got:
-                    put(sri, got[sri])
-                    change = "unchanged" if got[sri] == old else f"{old} → {got[sri]}"
-                    print(f"{path}: {drv}: {change}")
-                else:
-                    put(sri, old)
-                    failed = True
-                    print(f"{path}: {drv}: fetch failed, kept {old}", file=sys.stderr)
-            if failed:
-                print(build.stderr, file=sys.stderr)
-        for sri, (path, old) in fakes.items():
-            if sri not in fods.values():
+                print(
+                    f"{path}: {old} is used by no {args.system} package or check, so it "
+                    "can't be recomputed here; check it by hand",
+                    file=sys.stderr,
+                )
+            sys.exit(1)
+
+        build = subprocess.run(
+            ["nix", "build", "--keep-going", "--no-link", *(f"{d}^out" for d in fods)],
+            capture_output=True,
+            text=True,
+        )
+        got = dict(MISMATCH.findall(build.stderr))
+        failed = [drv for drv, sri in fods.items() if sri not in got]
+        if failed:
+            restore_all()
+            print(build.stderr, file=sys.stderr)
+            for drv in failed:
+                path, old = fakes[fods[drv]]
+                print(f"{path}: {drv}: fetch failed, kept {old}", file=sys.stderr)
+            sys.exit(1)
+
+        for drv, sri in fods.items():
+            path, old = fakes[sri]
+            new = got[sri]
+            if new == old or (not old.startswith("sha") and same_digest(old, new)):
                 put(sri, old)
-                print(f"{path}: {old} is not used by {args.system} outputs, left alone")
+                print(f"{path}: {drv}: unchanged")
+            else:
+                put(sri, new)
+                print(f"{path}: {drv}: {old} → {new}")
     except BaseException:
         # Leave no fake hash behind.
-        for sri, (path, old) in fakes.items():
-            with open(path) as f:
-                if sri in f.read():
-                    put(sri, old)
+        restore_all()
         raise
-    if failed:
-        sys.exit(1)
+
+
+def same_digest(old, sri):
+    """Whether a hex or base32 sha256 `old` is the same digest as `sri`."""
+    if not sri.startswith("sha256-"):
+        return False
+    digest = base64.b64decode(sri[7:])
+    if len(old) == 64:
+        return digest.hex() == old
+    # Nix base32: least significant 5 bits first, from the end of the digest.
+    alphabet = "0123456789abcdfghijklmnpqrsvwxyz"
+    n = int.from_bytes(digest, "little")
+    out = "".join(alphabet[(n >> (5 * i)) & 31] for i in range(52))
+    return out[::-1] == old
 
 
 if __name__ == "__main__":

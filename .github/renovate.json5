@@ -25,7 +25,10 @@
     // VS Code extensions. Renovate has no Marketplace datasource and the
     // Marketplace API needs a POST, so this asks Open VSX, which mirrors most
     // extensions with their release dates. The Nix pin still fetches from the
-    // Marketplace.
+    // Marketplace, so the two can disagree: a release only on the Marketplace
+    // isn't proposed (bump it by hand), and one only on Open VSX fails the
+    // hash workflow, which says so on the PR. The cooldown counts from the
+    // Open VSX upload.
     openvsx: {
       defaultRegistryUrlTemplate: 'https://open-vsx.org/api/-/query?extensionId={{packageName}}&includeAllVersions=true',
       format: 'json',

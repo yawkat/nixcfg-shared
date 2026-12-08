@@ -43,7 +43,14 @@ def main():
         if m:
             pins[normalise(m.group(1))] = m.group(2)
 
-    for m in LET_PKG.finditer(head):
+    matches = list(LET_PKG.finditer(head))
+    if len(matches) != head.count("buildPythonPackage"):
+        raise SystemExit(
+            f"only {len(matches)} of the {head.count('buildPythonPackage')} packages in "
+            f"the `let` block of {FILE} have the layout this script parses "
+            "(`  name = python3Packages.buildPythonPackage rec {`); update it"
+        )
+    for m in matches:
         block = m.group(2)
         pname = re.search(r'^    pname = "([^"]+)";$', block, re.MULTILINE).group(1)
         want = pins.get(normalise(pname))
