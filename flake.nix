@@ -60,6 +60,11 @@
       url = "github:yawkat/device-ca";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Not used here. A faster Nix evaluator, which goliath-nixos evaluates its
+    # hosts with; following it from here puts it through this repository's
+    # cooldown. Not following our nixpkgs: it builds against the nixpkgs in its
+    # own flake.lock.
+    iets.url = "github:numtide/iets";
     # BOSL2 OpenSCAD library (home/gui-tools.nix). Not packaged in nixpkgs;
     # upstream tags every commit on master, so tracking the branch is
     # equivalent to tracking releases.
