@@ -12,6 +12,7 @@ let
   openscad-language-support = pkgs.vscode-utils.extensionFromVscodeMarketplace {
     name = "openscad-language-support";
     publisher = "Leathong";
+    # renovate: datasource=custom.openvsx depName=Leathong.openscad-language-support
     version = "2.0.1";
     hash = "sha256-GTvn97POOVmie7mOD/Q3ivEHXmqb+hvgiic9pTWYS0s=";
   };

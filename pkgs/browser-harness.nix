@@ -13,6 +13,9 @@
   fetchPypi,
 }:
 let
+  # cdp-use and fetch-use follow the exact versions browser-harness pins in its
+  # pyproject.toml; .github/scripts/sync-browser-harness-pins.py sets them
+  # after Renovate bumps browser-harness.
   cdp-use = python3Packages.buildPythonPackage rec {
     pname = "cdp-use";
     version = "1.4.5";
@@ -59,6 +62,7 @@ let
 in
 python3Packages.buildPythonApplication (finalAttrs: {
   pname = "browser-harness";
+  # renovate: datasource=github-releases depName=browser-use/browser-harness extractVersion=^v(?<version>.+)$
   version = "0.1.16";
   pyproject = true;
 

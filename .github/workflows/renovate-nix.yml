@@ -1,0 +1,64 @@
+name: Renovate Nix hashes
+
+# Renovate bumps the versions marked with `# renovate:` in the .nix files, but
+# can't compute the fetcher hashes next to them, so the Nix build of its
+# branches fails. This adds a commit with the hashes (and the browser-harness
+# pins that follow its version). That push is made with GITHUB_TOKEN, which
+# doesn't trigger workflows, so the check is then started explicitly for the
+# new commit.
+on:
+  push:
+    branches: [ 'renovate/**' ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: renovate-nix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hashes:
+    # Only Renovate's pushes, not the commit added below or manual pushes to its branches
+    if: github.actor == 'renovate[bot]'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # fix-nix-hashes.py diffs against the default branch
+          fetch-depth: 0
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32
+        with:
+          extra_nix_config: |
+            extra-substituters = https://cache.numtide.com
+            extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
+
+      - name: Sync the browser-harness pins
+        if: hashFiles('pkgs/browser-harness.nix') != ''
+        run: python3 .github/scripts/sync-browser-harness-pins.py
+
+      - name: Recompute hashes
+        run: python3 .github/scripts/fix-nix-hashes.py --base "origin/${{ github.event.repository.default_branch }}"
+
+      - name: Commit
+        id: commit
+        run: |
+          if git diff --quiet; then
+            echo "Hashes are up to date"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am 'Update Nix hashes'
+          git push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      # The checks of the dispatched run are reported on the new commit, so they show up on the PR.
+      - name: Check the new commit
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run check.yml --ref "$GITHUB_REF_NAME"

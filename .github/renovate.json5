@@ -3,6 +3,39 @@
   extends: ['config:recommended', 'helpers:pinGitHubActionDigests'],
   // Same cooldown as the flake update.
   minimumReleaseAge: '5 days',
-  // flake.lock is updated by update-flake.yml, and the workflows are the only other dependencies.
-  enabledManagers: ['github-actions'],
+  // flake.lock is updated by update-flake.yml. Besides the workflows, Renovate
+  // bumps the `version` of the Nix pins marked with a `# renovate:` comment.
+  enabledManagers: ['github-actions', 'custom.regex'],
+  customManagers: [
+    {
+      // # renovate: datasource=<datasource> depName=<name> [extractVersion=<regex>]
+      // version = "1.2.3";
+      // Renovate only changes the version: renovate-nix.yml then fills in the
+      // hashes next to it, which Renovate can't compute.
+      customType: 'regex',
+      managerFilePatterns: ['/\\.nix$/'],
+      matchStrings: [
+        '# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( extractVersion=(?<extractVersion>\\S+))?\\n\\s*version = "(?<currentValue>[^"]+)";',
+      ],
+      // Python and VS Code versions with three or four numeric parts.
+      versioningTemplate: 'loose',
+    },
+  ],
+  customDatasources: {
+    // VS Code extensions. Renovate has no Marketplace datasource and the
+    // Marketplace API needs a POST, so this asks Open VSX, which mirrors most
+    // extensions with their release dates. The Nix pin still fetches from the
+    // Marketplace.
+    openvsx: {
+      defaultRegistryUrlTemplate: 'https://open-vsx.org/api/-/query?extensionId={{packageName}}&includeAllVersions=true',
+      format: 'json',
+      transformTemplates: [
+        '{"releases": extensions[preRelease = false and targetPlatform = "universal"].{"version": version, "releaseTimestamp": timestamp}}',
+      ],
+    },
+  },
+  // Renovate's commits change the versions, renovate-nix.yml then commits the
+  // hashes on top. Without this, Renovate would consider the branch edited
+  // and stop rebasing it.
+  gitIgnoredAuthors: ['41898282+github-actions[bot]@users.noreply.github.com'],
 }
