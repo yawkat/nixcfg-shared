@@ -1,5 +1,6 @@
 {
   imports = [
+    ./browser-harness.nix
     ./chromium.nix
     ./desktop.nix
     ./docker.nix
