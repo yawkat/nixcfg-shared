@@ -151,6 +151,7 @@
       overlays.default = final: _prev: {
         paste-cli = paste.packages.${final.stdenv.hostPlatform.system}.cli;
         input-indicator = final.callPackage ./pkgs/input-indicator.nix { };
+        browser-harness = final.callPackage ./pkgs/browser-harness.nix { };
         inherit (device-ca.overlays.default final _prev) cert-request;
       };
 
@@ -164,7 +165,12 @@
           };
         in
         {
-          inherit (pkgs) paste-cli cert-request input-indicator;
+          inherit (pkgs)
+            paste-cli
+            cert-request
+            input-indicator
+            browser-harness
+            ;
         }
         # password-gui bundles x86_64-only Skiko native libraries.
         // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
