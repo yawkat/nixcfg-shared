@@ -106,6 +106,12 @@ user namespaces that don't map root, such as sandboxed tools.
   - `combined-review` (local): the agent's own code review at its maximum local
     setting and `security-audit-diverse`, plus Codex's built-in review on other
     platforms, run in parallel subagents.
+  - `report-findings` (local): posts findings a review already produced on the
+    GitHub pull request, as one review of short comments marked with 🤖 and
+    checked against the existing discussion. Pre-existing issues go into a
+    collapsed list, and security issues that must not be public are withheld.
+    It names no tool, so it works with any review and any kind of GitHub
+    access.
 
 - `home/agent-context.md` is the global instructions both agents load
   (Claude's `CLAUDE.md`, Codex's `AGENTS.md`): run Nix commands one at a time,
