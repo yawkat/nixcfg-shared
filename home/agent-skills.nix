@@ -20,5 +20,7 @@
     # Local skills layered on security-audit and the agents' own code review.
     security-audit-diverse = ./skills/security-audit-diverse;
     combined-review = ./skills/combined-review;
+    # Posts the findings of a review on the GitHub pull request.
+    report-findings = ./skills/report-findings;
   };
 }
