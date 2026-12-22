@@ -5,6 +5,7 @@
     ./desktop.nix
     ./docker.nix
     ./firefox.nix
+    ./fonts.nix
     ./git.nix
     ./ghostty.nix
     ./htop.nix
