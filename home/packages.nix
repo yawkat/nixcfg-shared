@@ -18,6 +18,9 @@
     wireshark
     tcpdump
     noto-fonts
+    # FHS-sandboxed apps such as Claude Desktop cannot see a non-NixOS host's
+    # /usr/share/fonts, so the emoji font has to come from the profile too.
+    noto-fonts-color-emoji
     (openssh.override { etcDir = "${builtins.placeholder "out"}/etc/ssh"; })
     github-cli
     xdg-utils
