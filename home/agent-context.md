@@ -11,10 +11,11 @@ as an extra model for a review or audit):
 - Use the Codex home that agents are meant to use:
   `CODEX_HOME="${CODEX_AGENT_HOME:-$HOME/.codex}"`, with `CODEX_SQLITE_HOME`
   set to the same directory.
-- Pick the largest model that home can use (currently `gpt-6.2-astra`, else
-  the newest Sol) with `-m`, and `-c model_reasoning_effort=xhigh` for
-  reviews and audits. Check it first with a one-line prompt; if no strong
-  model answers, go without Codex and say so.
+- Pick the newest Astra listed in that home's `models_cache.json`
+  (`gpt-6.3-astra` or later, else the newest Sol) with `-m`, and
+  `-c model_reasoning_effort=xhigh` for reviews and audits. Check it first
+  with a one-line prompt; if no strong model answers, go without Codex and
+  say so.
 - Always give `codex exec` a closed or file-backed stdin (`</dev/null`, or
   `- < prompt.md`); with stdin open it waits for input.
 - Expect long runs (minutes to a quarter hour each) and start them in the
