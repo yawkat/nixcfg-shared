@@ -28,7 +28,7 @@ Different models miss different things. The goal is two (at most three) models t
    Skip small or efficiency-tier models.
 3. Current defaults, which may be out of date. When a newer generation exists, apply the rule above rather than these names:
    - **Claude Code**: `opus` and `fable`. Opus releases tend to be newer; Fable is the larger model. When the Codex CLI is available, add a Codex model as the third (see [Codex hunters on other platforms](#codex-hunters-on-other-platforms)): a different training lineage is the strongest kind of diversity.
-   - **Codex / ChatGPT**: GPT-6 Astra (largest) and the newest Sol (for example GPT-6.1 Sol, which is newer and close to Astra). Do not use Luna for hunting.
+   - **Codex / ChatGPT**: the newest Astra (largest, for example GPT-6.3 Astra) and the newest Sol (for example GPT-6.2 Sol). Do not use Luna for hunting.
    - **Other platforms**: the two strongest distinct models offered.
 4. If the delegation tool cannot choose a model per agent, or only one suitable model is available, stop before any agent launches. Tell the user, and run a single-model `deep` audit only if they agree. Never report a single-model run as diverse.
 
