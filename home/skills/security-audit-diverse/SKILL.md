@@ -21,8 +21,6 @@ Load `security-audit` first and follow it. If it is not installed, stop and say 
 
 Different models miss different things. The goal is two (at most three) models that are each strong at code and security reasoning but differ from each other: a different size class, a different generation, or a different training lineage. A weaker model does not add useful diversity; it adds noise.
 
-Unless the user names it, never use `fable`, of any generation, for any agent of the audit, including reconnaissance, coverage critics, and verifiers. Where a rule below or the platform default would pick it, select `sonnet` explicitly instead.
-
 1. If the user named models, use exactly those.
 2. Otherwise pick from the models the platform's delegation tool can actually select. Prefer this order:
    - the largest, most capable model available;
