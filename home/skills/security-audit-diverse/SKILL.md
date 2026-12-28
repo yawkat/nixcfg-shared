@@ -27,7 +27,7 @@ Different models miss different things. The goal is two (at most three) models t
    - the newest strong model that is not the same model (often a newer, mid-size release that is close to the largest one).
    Skip small or efficiency-tier models.
 3. Current defaults, which may be out of date. When a newer generation exists, apply the rule above rather than these names:
-   - **Claude Code**: `opus` and `fable`. Opus releases tend to be newer; Fable is the larger model. When the Codex CLI is available, add a Codex model as the third (see [Codex hunters on other platforms](#codex-hunters-on-other-platforms)): a different training lineage is the strongest kind of diversity.
+   - **Claude Code**: `opus` and `sonnet`. Do not use `fable`; where this skill asks for the largest model, use `sonnet`. When the Codex CLI is available, add a Codex model as the third (see [Codex hunters on other platforms](#codex-hunters-on-other-platforms)): a different training lineage is the strongest kind of diversity.
    - **Codex / ChatGPT**: the newest Astra (largest, for example GPT-6.3 Astra) and the newest Sol (for example GPT-6.2 Sol). Do not use Luna for hunting.
    - **Other platforms**: the two strongest distinct models offered.
 4. If the delegation tool cannot choose a model per agent, or only one suitable model is available, stop before any agent launches. Tell the user, and run a single-model `deep` audit only if they agree. Never report a single-model run as diverse.
@@ -38,7 +38,7 @@ Use one strong model for the parent, reconnaissance, coverage critics, and verif
 
 Every hunter assignment the `security-audit` workflow would launch becomes one hunter per chosen model, all with **the same coverage units and the same prompt**, launched in parallel. Do not split units between models: each model covers all of the hunted code, so a finding one model misses can still come from the other.
 
-- Give each hunter its own canonical agent ID with the model as a suffix, for example `h-auth-01-opus` and `h-auth-01-fable`, and its own `scratch/` and `artifacts/` roots, exactly as for any other hunter.
+- Give each hunter its own canonical agent ID with the model as a suffix, for example `h-auth-01-opus` and `h-auth-01-sonnet`, and its own `scratch/` and `artifacts/` roots, exactly as for any other hunter.
 - Hunters of the same assignment are independent. Do not show one model's result to another.
 - Do not tell a hunter that other models are hunting the same unit, and do not tell it which model it is.
 
