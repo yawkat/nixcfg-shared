@@ -21,13 +21,15 @@ Load `security-audit` first and follow it. If it is not installed, stop and say 
 
 Different models miss different things. The goal is two (at most three) models that are each strong at code and security reasoning but differ from each other: a different size class, a different generation, or a different training lineage. A weaker model does not add useful diversity; it adds noise.
 
+Unless the user names it, never use `fable`, of any generation, for any agent of the audit, including reconnaissance, coverage critics, and verifiers. Where a rule below or the platform default would pick it, select `sonnet` explicitly instead.
+
 1. If the user named models, use exactly those.
 2. Otherwise pick from the models the platform's delegation tool can actually select. Prefer this order:
    - the largest, most capable model available;
    - the newest strong model that is not the same model (often a newer, mid-size release that is close to the largest one).
    Skip small or efficiency-tier models.
 3. Current defaults, which may be out of date. When a newer generation exists, apply the rule above rather than these names:
-   - **Claude Code**: `opus` and `sonnet`. Do not use `fable`; where this skill asks for the largest model, use `sonnet`. When the Codex CLI is available, add a Codex model as the third (see [Codex hunters on other platforms](#codex-hunters-on-other-platforms)): a different training lineage is the strongest kind of diversity.
+   - **Claude Code**: `opus` and `sonnet`. When the Codex CLI is available, add a Codex model as the third (see [Codex hunters on other platforms](#codex-hunters-on-other-platforms)): a different training lineage is the strongest kind of diversity.
    - **Codex / ChatGPT**: the newest Astra (largest, for example GPT-6.3 Astra) and the newest Sol (for example GPT-6.2 Sol). Do not use Luna for hunting.
    - **Other platforms**: the two strongest distinct models offered.
 4. If the delegation tool cannot choose a model per agent, or only one suitable model is available, stop before any agent launches. Tell the user, and run a single-model `deep` audit only if they agree. Never report a single-model run as diverse.
